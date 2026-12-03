@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requireAdmin } from "@/lib/admin/guard";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { senderFor } from "@/lib/brands";
 import { EMAIL_CONFIG, getResend } from "@/lib/email/resend";
 import { bookingConfirmationEmail } from "@/lib/email/templates/booking-confirmation";
 import { bookingDeclineEmail } from "@/lib/email/templates/booking-decline";
@@ -43,7 +44,7 @@ async function notifyCustomer(
         : bookingDeclineEmail({ booking, baseUrl });
 
     const result = await resend.emails.send({
-      from: EMAIL_CONFIG.from,
+      from: senderFor(booking.brand, EMAIL_CONFIG.from),
       to: booking.contact_email,
       replyTo: EMAIL_CONFIG.notifyTo,
       subject: tmpl.subject,

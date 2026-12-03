@@ -1,11 +1,12 @@
-import { SERVICES_BY_SLUG } from "@/lib/content/services";
-import { SHOP } from "@/lib/content/contact";
+import { bookingServiceLabel, shopFor } from "@/lib/brands";
 import type { BookingRow } from "@/lib/supabase/types";
 
 function formatDate(iso: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("en-CA", {
+    // A plain date parses as UTC midnight; read it back in UTC so no timezone shifts the day.
+    timeZone: "UTC",
     weekday: "long",
     year: "numeric",
     month: "long",
@@ -33,27 +34,28 @@ export function bookingDeclineEmail({
   booking: BookingRow;
   baseUrl: string;
 }) {
-  const serviceLabel =
-    SERVICES_BY_SLUG[booking.service]?.shortTitle ?? booking.service;
+  const shop = shopFor(booking);
+  const serviceLabel = bookingServiceLabel(booking);
   const vehicle = `${booking.vehicle_year} ${booking.vehicle_make} ${booking.vehicle_model}`;
   const dateLabel = formatDate(booking.preferred_date);
   const fname = firstName(booking.contact_name);
-  const rebookUrl = `${baseUrl.replace(/\/$/, "")}/book?service=${encodeURIComponent(booking.service)}`;
+  // An Akaal customer rebooks on Akaal's site, not this one.
+  const rebookUrl = `${(shop.siteUrl ?? baseUrl).replace(/\/$/, "")}/book?service=${encodeURIComponent(booking.service)}`;
 
-  const subject = `About your booking — Maple Auto Studio · ${booking.reference}`;
+  const subject = `About your booking — ${shop.name} · ${booking.reference}`;
 
   const text = [
     `About your booking.`,
     ``,
     `Hi ${fname},`,
     ``,
-    `We're not able to take your ${serviceLabel} appointment on ${dateLabel} as requested. A representative from the studio will contact you shortly to find an alternative time that works.`,
+    `We're not able to take your ${serviceLabel} appointment on ${dateLabel} as requested. A representative from the ${shop.place} will contact you shortly to find an alternative time that works.`,
     ``,
     `If you'd rather pick a new slot yourself, you can submit a fresh request here:`,
     rebookUrl,
     ``,
     `Vehicle:  ${vehicle}`,
-    `Phone:    ${SHOP.phone}`,
+    `Phone:    ${shop.phone}`,
     ``,
     `Apologies for the back-and-forth.`,
     ``,
@@ -79,7 +81,7 @@ export function bookingDeclineEmail({
       <div style="padding:28px 28px;">
         <p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:#1a2027;">Hi ${escape(fname)},</p>
         <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#1a2027;">
-          We&rsquo;re not able to take your <strong>${escape(serviceLabel)}</strong> appointment on <strong>${escape(dateLabel)}</strong> as requested. A representative from the studio will reach out shortly by phone or email to find an alternative time that works.
+          We&rsquo;re not able to take your <strong>${escape(serviceLabel)}</strong> appointment on <strong>${escape(dateLabel)}</strong> as requested. A representative from the ${shop.place} will reach out shortly by phone or email to find an alternative time that works.
         </p>
         <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#1a2027;">
           If you&rsquo;d rather pick a new slot yourself:
@@ -93,11 +95,11 @@ export function bookingDeclineEmail({
 
         <table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;border-top:1px solid #e3dfd6;border-bottom:1px solid #e3dfd6;">
           ${row("Vehicle", vehicle)}
-          ${row("Phone", SHOP.phone)}
+          ${row("Phone", shop.phone)}
         </table>
 
         <p style="margin:24px 0 0;font-size:13px;line-height:1.55;color:#6e7780;">
-          Apologies for the back-and-forth. If you need to reach the studio directly, just reply to this email or call.
+          Apologies for the back-and-forth. If you need to reach the ${shop.place} directly, just reply to this email or call.
         </p>
       </div>
     </div>

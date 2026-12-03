@@ -12,6 +12,8 @@ function formatDate(iso: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("en-CA", {
+    // A plain date parses as UTC midnight; read it back in UTC so no timezone shifts the day.
+    timeZone: "UTC",
     weekday: "long",
     year: "numeric",
     month: "long",

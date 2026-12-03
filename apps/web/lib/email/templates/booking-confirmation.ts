@@ -1,5 +1,4 @@
-import { SERVICES_BY_SLUG } from "@/lib/content/services";
-import { SHOP } from "@/lib/content/contact";
+import { akaalTimeWindowLabel, bookingServiceLabel, shopFor } from "@/lib/brands";
 import type { BookingRow, BookingTimeWindow } from "@/lib/supabase/types";
 
 const TIME_WINDOW_LABEL: Record<BookingTimeWindow, string> = {
@@ -13,6 +12,8 @@ function formatDate(iso: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("en-CA", {
+    // A plain date parses as UTC midnight; read it back in UTC so no timezone shifts the day.
+    timeZone: "UTC",
     weekday: "long",
     year: "numeric",
     month: "long",
@@ -34,14 +35,17 @@ function firstName(full: string) {
 }
 
 export function bookingConfirmationEmail({ booking }: { booking: BookingRow }) {
-  const serviceLabel =
-    SERVICES_BY_SLUG[booking.service]?.shortTitle ?? booking.service;
+  const shop = shopFor(booking);
+  const serviceLabel = bookingServiceLabel(booking);
   const vehicle = `${booking.vehicle_year} ${booking.vehicle_make} ${booking.vehicle_model}`;
   const dateLabel = formatDate(booking.preferred_date);
-  const windowLabel = TIME_WINDOW_LABEL[booking.preferred_time_window];
+  const windowLabel =
+    booking.brand === "akaal"
+      ? akaalTimeWindowLabel(booking.preferred_time_window)
+      : TIME_WINDOW_LABEL[booking.preferred_time_window];
   const fname = firstName(booking.contact_name);
 
-  const subject = `Booking confirmed — Maple Auto Studio · ${booking.reference}`;
+  const subject = `Booking confirmed — ${shop.name} · ${booking.reference}`;
 
   const text = [
     `Booking confirmed.`,
@@ -51,10 +55,10 @@ export function bookingConfirmationEmail({ booking }: { booking: BookingRow }) {
     `We've confirmed your appointment for ${serviceLabel} on ${dateLabel}, ${windowLabel}.`,
     ``,
     `Vehicle:  ${vehicle}`,
-    `Where:    ${SHOP.location.line1}, ${SHOP.location.city}`,
-    `Phone:    ${SHOP.phone}`,
+    `Where:    ${shop.where}`,
+    `Phone:    ${shop.phone}`,
     ``,
-    `If anything changes on your end, just reply to this email or call the studio.`,
+    `If anything changes on your end, just reply to this email or call the ${shop.place}.`,
     ``,
     `Reference: ${booking.reference}`,
   ].join("\n");
@@ -83,12 +87,12 @@ export function bookingConfirmationEmail({ booking }: { booking: BookingRow }) {
 
         <table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;border-top:1px solid #e3dfd6;border-bottom:1px solid #e3dfd6;">
           ${row("Vehicle", vehicle)}
-          ${row("Where", `${SHOP.location.line1}, ${SHOP.location.city}`)}
-          ${row("Phone", SHOP.phone)}
+          ${row("Where", shop.where)}
+          ${row("Phone", shop.phone)}
         </table>
 
         <p style="margin:24px 0 0;font-size:13px;line-height:1.55;color:#6e7780;">
-          If anything changes on your end, just reply to this email or call the studio.
+          If anything changes on your end, just reply to this email or call the ${shop.place}.
         </p>
       </div>
     </div>

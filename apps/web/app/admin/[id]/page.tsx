@@ -6,7 +6,8 @@ import { requireAdmin } from "@/lib/admin/guard";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { StatusBadge } from "@/components/admin/StatusBadge";
-import { SERVICES_BY_SLUG } from "@/lib/content/services";
+import { BrandTag } from "@/components/admin/BrandTag";
+import { akaalTimeWindowLabel, bookingServiceLabel, shopFor } from "@/lib/brands";
 import type { BookingRow, BookingStatus } from "@/lib/supabase/types";
 import { updateBookingStatus } from "./actions";
 
@@ -36,6 +37,8 @@ function formatDate(iso: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("en-CA", {
+    // A plain date parses as UTC midnight; read it back in UTC so no timezone shifts the day.
+    timeZone: "UTC",
     weekday: "long",
     year: "numeric",
     month: "long",
@@ -101,9 +104,14 @@ export default async function AdminBookingDetailPage({
   if (error || !booking) notFound();
 
   const b = booking as BookingRow;
-  const serviceLabel = SERVICES_BY_SLUG[b.service]?.shortTitle ?? b.service;
+  const serviceLabel = bookingServiceLabel(b);
+  const shop = shopFor(b);
+  const timeWindow =
+    b.brand === "akaal"
+      ? akaalTimeWindowLabel(b.preferred_time_window)
+      : TIME_WINDOW_LABEL[b.preferred_time_window];
   const vehicle = `${b.vehicle_year} ${b.vehicle_make} ${b.vehicle_model}`;
-  const replyToSubject = `Re: Maple Auto Studio booking ${b.reference}`;
+  const replyToSubject = `Re: ${shop.name} booking ${b.reference}`;
   const mailtoHref = `mailto:${b.contact_email}?subject=${encodeURIComponent(replyToSubject)}`;
 
   return (
@@ -130,6 +138,7 @@ export default async function AdminBookingDetailPage({
                   {b.reference}
                 </span>
                 <StatusBadge status={b.status} />
+                {b.brand === "akaal" && <BrandTag brand={b.brand} />}
                 {b.email_sent_at === null && (
                   <span
                     className="inline-flex items-center gap-1.5"
@@ -203,7 +212,7 @@ export default async function AdminBookingDetailPage({
                   {formatDate(b.preferred_date)}
                 </Field>
                 <Field label="Time window">
-                  {TIME_WINDOW_LABEL[b.preferred_time_window]}
+                  {timeWindow}
                 </Field>
                 <Field label="Vehicle">{vehicle}</Field>
                 {b.vehicle_notes && (
@@ -226,6 +235,10 @@ export default async function AdminBookingDetailPage({
                     {b.contact_email}
                   </a>
                 </Field>
+                <Field label="Shop">{shop.name}</Field>
+                {b.sms_consent_text && (
+                  <Field label="Text consent">Agreed when booking</Field>
+                )}
                 {b.notes && (
                   <Field label="Notes">
                     <span style={{ whiteSpace: "pre-wrap" }}>{b.notes}</span>

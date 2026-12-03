@@ -6,8 +6,9 @@ import { AdminHeader } from "@/components/admin/AdminHeader";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { SERVICES_BY_SLUG } from "@/lib/content/services";
-import type { BookingRow, BookingStatus } from "@/lib/supabase/types";
+import { BrandTag } from "@/components/admin/BrandTag";
+import { BRAND_LABEL, akaalTimeWindowLabel, bookingServiceLabel } from "@/lib/brands";
+import type { BookingBrand, BookingRow, BookingStatus } from "@/lib/supabase/types";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,8 @@ function formatDate(iso: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString("en-CA", {
+    // A plain date parses as UTC midnight; read it back in UTC so no timezone shifts the day.
+    timeZone: "UTC",
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -51,10 +54,12 @@ function formatTimestamp(iso: string) {
 export default async function AdminBookingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; brand?: string }>;
 }) {
   const { user } = await requireAdmin();
-  const { status, q } = await searchParams;
+  const { status, q, brand } = await searchParams;
+  const activeBrand: BookingBrand | null =
+    brand === "maple" || brand === "akaal" ? brand : null;
   const activeFilter: "all" | BookingStatus =
     status === "new" ||
     status === "confirmed" ||
@@ -79,6 +84,9 @@ export default async function AdminBookingsPage({
   if (activeFilter !== "all") {
     query = query.eq("status", activeFilter);
   }
+  if (activeBrand) {
+    query = query.eq("brand", activeBrand);
+  }
 
   if (safeQuery) {
     const filters = [
@@ -97,8 +105,15 @@ export default async function AdminBookingsPage({
 
   const { data: bookings, error } = await query;
 
-  const clearSearchHref =
-    activeFilter === "all" ? "/admin" : `/admin?status=${activeFilter}`;
+  const listHref = (next: { status?: string; q?: string; brand?: string | null }) => {
+    const params = new URLSearchParams();
+    if (next.status && next.status !== "all") params.set("status", next.status);
+    if (next.q) params.set("q", next.q);
+    if (next.brand) params.set("brand", next.brand);
+    const qs = params.toString();
+    return qs ? `/admin?${qs}` : "/admin";
+  };
+  const clearSearchHref = listHref({ status: activeFilter, brand: activeBrand });
 
   return (
     <>
@@ -131,6 +146,7 @@ export default async function AdminBookingsPage({
             {activeFilter !== "all" && (
               <input type="hidden" name="status" value={activeFilter} />
             )}
+            {activeBrand && <input type="hidden" name="brand" value={activeBrand} />}
             <div
               className="flex items-center flex-1"
               style={{
@@ -186,11 +202,7 @@ export default async function AdminBookingsPage({
           <div className="flex flex-wrap gap-2 mb-8">
             {STATUS_FILTERS.map((f) => {
               const isActive = f.value === activeFilter;
-              const params = new URLSearchParams();
-              if (f.value !== "all") params.set("status", f.value);
-              if (rawQuery) params.set("q", rawQuery);
-              const qs = params.toString();
-              const href = qs ? `/admin?${qs}` : "/admin";
+              const href = listHref({ status: f.value, q: rawQuery, brand: activeBrand });
               return (
                 <Link
                   key={f.value}
@@ -214,6 +226,35 @@ export default async function AdminBookingsPage({
                   }}
                 >
                   {f.label}
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 mb-8" style={{ marginTop: -16 }}>
+            <span className="meta" style={{ fontSize: 11, marginRight: 4 }}>
+              SHOP
+            </span>
+            {([null, "maple", "akaal"] as const).map((value) => {
+              const isActive = value === activeBrand;
+              return (
+                <Link
+                  key={value ?? "both"}
+                  href={listHref({ status: activeFilter, q: rawQuery, brand: value })}
+                  className="inline-flex items-center transition-colors"
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: 2,
+                    borderBottom: isActive
+                      ? "1px solid var(--color-accent)"
+                      : "1px solid transparent",
+                    background: isActive ? "var(--color-accent-soft)" : "transparent",
+                    color: isActive ? "var(--color-accent)" : "var(--color-fg-2)",
+                    fontSize: 13,
+                    fontWeight: 500,
+                  }}
+                >
+                  {value ? BRAND_LABEL[value] : "Both"}
                 </Link>
               );
             })}
@@ -259,8 +300,7 @@ export default async function AdminBookingsPage({
               }}
             >
               {bookings.map((b: BookingRow, i: number) => {
-                const serviceLabel =
-                  SERVICES_BY_SLUG[b.service]?.shortTitle ?? b.service;
+                const serviceLabel = bookingServiceLabel(b);
                 const emailMissing = b.email_sent_at === null;
                 return (
                   <Link
@@ -317,12 +357,16 @@ export default async function AdminBookingsPage({
                         {formatDate(b.preferred_date)}
                       </span>
                       <span className="meta" style={{ fontSize: 11 }}>
-                        {TIME_WINDOW_LABEL[b.preferred_time_window].toUpperCase()}
+                        {(b.brand === "akaal"
+                          ? akaalTimeWindowLabel(b.preferred_time_window)
+                          : TIME_WINDOW_LABEL[b.preferred_time_window]
+                        ).toUpperCase()}
                       </span>
                     </div>
                     <div className="md:col-span-2 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2">
                         <StatusBadge status={b.status} />
+                        {b.brand === "akaal" && <BrandTag brand={b.brand} />}
                         {emailMissing && (
                           <span
                             title="Email notification didn't go through"
