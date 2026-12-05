@@ -42,7 +42,7 @@ const AKAAL_SERVICES: Record<string, string> = {
   brakes: "Brakes",
   "tires-wheels": "Tires & wheels",
   "oil-fluids": "Oil & fluid changes",
-  suspension: "Suspension",
+  suspension: "Suspension & wheel alignment",
   "heating-ac": "Heating & A/C",
   cooling: "Radiator & cooling",
   "starters-alternators": "Starters & alternators",
